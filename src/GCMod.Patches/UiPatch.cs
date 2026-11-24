@@ -117,6 +117,16 @@ public static class UiPatch
 					return true;
 				}
 			}
+
+			if (original.IndexOf("<cspace", StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				string noCspace = Regex.Replace(original, @"</?cspace(?:=[^>]*)?>", string.Empty, RegexOptions.IgnoreCase | RegexOptions.Singleline);
+				if (noCspace != original && TryTranslate(noCspace, out translated))
+				{
+					_cache[original] = translated;
+					return true;
+				}
+			}
 		}
 
 		_cache[original] = null;
@@ -145,6 +155,55 @@ public static class UiPatch
 		}
 		catch
 		{
+		}
+	}
+
+	[HarmonyPatch(typeof(TMP_Text), "SetText", new Type[] { typeof(string), typeof(bool) })]
+	[HarmonyPrefix]
+	public static void SetTextMethodPrefix(ref string sourceText)
+	{
+		try
+		{
+			if (_isTranslating || sourceText == null || sourceText.Length <= 1 || !Config.Translation.Value)
+			{
+				return;
+			}
+
+			if (TryTranslate(sourceText, out string translated))
+			{
+				sourceText = translated;
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	[HarmonyPatch(typeof(TMP_Text), "ParseInputText")]
+	[HarmonyPrefix]
+	public static void ParseInputTextPrefix(TMP_Text __instance)
+	{
+		if (_isTranslating || __instance == null || (UnityEngine.Object)(object)__instance == (UnityEngine.Object)null || !Config.Translation.Value)
+		{
+			return;
+		}
+
+		bool prev = _isTranslating;
+		try
+		{
+			string current = __instance.m_text;
+			if (!string.IsNullOrEmpty(current) && current.Length > 1 && TryTranslate(current, out string translated))
+			{
+				_isTranslating = true;
+				__instance.m_text = translated;
+			}
+		}
+		catch
+		{
+		}
+		finally
+		{
+			_isTranslating = prev;
 		}
 	}
 
